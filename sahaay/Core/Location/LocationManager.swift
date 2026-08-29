@@ -19,6 +19,7 @@ public final class LocationManager: NSObject, ObservableObject, CLLocationManage
     @Published public var authorizationStatus: CLAuthorizationStatus = .notDetermined
     @Published public var isLocationReady: Bool = false
     @Published public var accuracyMeters: Double = 0.0
+    @Published public var lastLocationUpdate: Date?
     
     private let locationManager = CLLocationManager()
     private let geocoder = CLGeocoder()
@@ -58,6 +59,33 @@ public final class LocationManager: NSObject, ObservableObject, CLLocationManage
         guard let loc = currentLocation else { return "Unavailable" }
         return String(format: "%.4f° N, %.4f° E", loc.coordinate.latitude, loc.coordinate.longitude)
     }
+
+    public var isLocationFresh: Bool {
+        guard let lastLocationUpdate else { return false }
+        return Date().timeIntervalSince(lastLocationUpdate) <= 120
+    }
+
+    public var locationStatusText: String {
+        guard authorizationStatus == .authorizedAlways || authorizationStatus == .authorizedWhenInUse else {
+            return authorizationStatus == .denied || authorizationStatus == .restricted ? "Location permission unavailable" : "Location permission needed"
+        }
+        guard currentLocation != nil else { return "Finding your location…" }
+        guard isLocationFresh else { return "Last known location is stale" }
+        return "Current location available"
+    }
+
+    public var locationDetailText: String {
+        guard let lastLocationUpdate else { return "No location has been received yet." }
+        let timestamp = lastLocationUpdate.formatted(date: .omitted, time: .shortened)
+        let accuracy = accuracyMeters > 0 ? " ±\(Int(accuracyMeters)) m" : ""
+        return "Updated \(timestamp)\(accuracy)"
+    }
+
+    public var emergencyLocationDescription: String {
+        guard currentLocation != nil else { return "Location unavailable — describe your location to emergency services." }
+        let freshness = isLocationFresh ? "Current" : "Last known"
+        return "\(freshness) location: \(currentAddress) (\(formattedCoordinates)); \(locationDetailText)."
+    }
     
     // MARK: - CLLocationManagerDelegate
     public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -78,6 +106,7 @@ public final class LocationManager: NSObject, ObservableObject, CLLocationManage
             self.currentLocation = location
             self.accuracyMeters = location.horizontalAccuracy
             self.isLocationReady = location.horizontalAccuracy > 0
+            self.lastLocationUpdate = location.timestamp
             
             // Reverse geocode if not already busy
             if !self.isGeocoding {

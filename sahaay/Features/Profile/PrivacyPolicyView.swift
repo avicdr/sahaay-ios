@@ -65,7 +65,7 @@ public struct PrivacyPolicyView: View {
                         points: [
                             "Location: Used solely during active emergency mode to share coordinates with first responders and calculate nearest emergency rooms.",
                             "Microphone & Speech: Used only during emergency hands-free voice guidance when you speak commands.",
-                            "Notifications: Used for Safe Walk check-in alarms and trusted circle alerts."
+                            "Notifications: Used only for emergency-related alerts that you explicitly enable."
                         ]
                     )
                 }

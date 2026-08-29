@@ -30,19 +30,13 @@ public final class EmergencyManager: ObservableObject {
     @Published public var aiStatusMessage: String = "AI Active"
     @Published public var isAIServiceUnavailable: Bool = false
     
-    // Safe Walk State
-    @Published public var isSafeWalkActive: Bool = false
-    @Published public var safeWalkDestination: String = "Home"
-    @Published public var safeWalkRemainingSeconds: Int = 900 // 15 mins default
-    @Published public var safeWalkTimer: Timer?
-    @Published public var showSafeWalkCheckInAlert: Bool = false
-    
     // Services
     private let aiService: AIService
     private let voiceManager = VoiceManager.shared
     private let hapticManager = HapticManager.shared
     private let locationManager = LocationManager.shared
     private let watchManager = WatchSessionManager.shared
+    private let sessionStore = EmergencySessionStore()
     
     public init(aiService: AIService? = nil) {
         if let customService = aiService {
@@ -53,6 +47,7 @@ public final class EmergencyManager: ObservableObject {
         
         setupBatteryMonitoring()
         setupWatchTriggers()
+        restoreActiveEmergencyIfNeeded()
     }
     
     private func setupBatteryMonitoring() {
@@ -79,6 +74,21 @@ public final class EmergencyManager: ObservableObject {
             Task { @MainActor in
                 self?.startEmergency(type: .unconscious, helperMode: false, initialDescription: "SOS triggered from Apple Watch")
             }
+        }
+        watchManager.onSafetyCheckinFromWatch = { [weak self] in
+            Task { @MainActor in
+                self?.addTimelineEvent(
+                    title: "Watch Safety Check-In Requested",
+                    detail: "Open Sahaay on iPhone to review and send the update through Messages.",
+                    icon: "applewatch"
+                )
+            }
+        }
+        watchManager.onNextStepFromWatch = { [weak self] in
+            Task { @MainActor in self?.nextStep() }
+        }
+        watchManager.onRepeatStepFromWatch = { [weak self] in
+            Task { @MainActor in self?.repeatCurrentStep() }
         }
     }
     
@@ -115,10 +125,17 @@ public final class EmergencyManager: ObservableObject {
             icon: "exclamationmark.octagon.fill",
             isAlert: true
         )
+        addTimelineEvent(
+            title: "Location Status",
+            detail: locationManager.locationStatusText + ". " + locationManager.locationDetailText,
+            icon: locationManager.isLocationFresh ? "location.fill" : "location.slash",
+            isAlert: !locationManager.isLocationFresh
+        )
         
         watchManager.updateEmergencyStateToWatch(isActive: true, currentStep: type.title)
         
         let desc = initialDescription ?? (helperMode ? "Assisting someone with \(type.title)" : type.title)
+        persistActiveEmergency()
         processSituation(description: desc)
     }
     
@@ -144,6 +161,7 @@ public final class EmergencyManager: ObservableObject {
         
         // Add user message to conversation
         conversation.append(ChatMessage(role: .user, content: description))
+        persistActiveEmergency()
         
         Task {
             do {
@@ -159,6 +177,7 @@ public final class EmergencyManager: ObservableObject {
                     detail: response.immediateAction,
                     icon: "brain.head.profile"
                 )
+                self.persistActiveEmergency()
                 
                 // Audio announce the first step
                 if let firstStep = response.steps.first {
@@ -171,6 +190,7 @@ public final class EmergencyManager: ObservableObject {
                 self.isLoadingAI = false
                 self.isAIServiceUnavailable = true
                 self.aiStatusMessage = "Using Offline Protocols"
+                self.persistActiveEmergency()
                 
                 if let firstStep = fallback.steps.first {
                     self.speakCurrentStep(firstStep)
@@ -184,6 +204,7 @@ public final class EmergencyManager: ObservableObject {
         guard !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         
         conversation.append(ChatMessage(role: .user, content: message))
+        persistActiveEmergency()
         isLoadingAI = true
         hapticManager.actionRequired()
         
@@ -212,6 +233,7 @@ public final class EmergencyManager: ObservableObject {
                 
                 self.conversation.append(ChatMessage(role: .assistant, content: response.immediateAction))
                 self.addTimelineEvent(title: "Plan Updated", detail: response.immediateAction, icon: "arrow.clockwise")
+                self.persistActiveEmergency()
                 
                 if let firstStep = response.steps.first {
                     self.speakCurrentStep(firstStep)
@@ -219,6 +241,7 @@ public final class EmergencyManager: ObservableObject {
             } catch {
                 self.isLoadingAI = false
                 self.conversation.append(ChatMessage(role: .assistant, content: "Continuing with current emergency steps."))
+                self.persistActiveEmergency()
             }
         }
     }
@@ -236,6 +259,7 @@ public final class EmergencyManager: ObservableObject {
             let next = steps[currentStepIndex]
             speakCurrentStep(next)
             watchManager.updateEmergencyStateToWatch(isActive: true, currentStep: next.title)
+            persistActiveEmergency()
         } else {
             // All steps completed; reassure user
             voiceManager.speak("You have completed the essential first-aid steps. Continue monitoring and stay in place until help arrives.")
@@ -284,6 +308,7 @@ public final class EmergencyManager: ObservableObject {
         isEmergencyActive = false
         activeResponse = nil
         isCantSpeakMode = false
+        sessionStore.clear()
         watchManager.updateEmergencyStateToWatch(isActive: false, currentStep: nil)
         hapticManager.confirmation()
     }
@@ -292,39 +317,52 @@ public final class EmergencyManager: ObservableObject {
     public func addTimelineEvent(title: String, detail: String, icon: String = "circle.fill", isAlert: Bool = false) {
         let item = EmergencyTimelineItem(title: title, detail: detail, icon: icon, isAlert: isAlert)
         timeline.append(item)
+        persistActiveEmergency()
+    }
+
+    private func persistActiveEmergency() {
+        guard isEmergencyActive else { return }
+        sessionStore.save(
+            PersistedEmergencySession(
+                emergencyType: emergencyType,
+                isHelperMode: isHelperMode,
+                isCantSpeakMode: isCantSpeakMode,
+                activeResponse: activeResponse,
+                currentStepIndex: currentStepIndex,
+                conversation: conversation,
+                timeline: timeline,
+                triageList: triageList,
+                startTime: startTime
+            )
+        )
+    }
+
+    private func restoreActiveEmergencyIfNeeded() {
+        guard let session = sessionStore.load() else { return }
+        isEmergencyActive = true
+        emergencyType = session.emergencyType
+        isHelperMode = session.isHelperMode
+        isCantSpeakMode = session.isCantSpeakMode
+        activeResponse = session.activeResponse
+        currentStepIndex = session.currentStepIndex
+        conversation = session.conversation
+        timeline = session.timeline
+        triageList = session.triageList
+        startTime = session.startTime
+        aiStatusMessage = "Emergency Session Restored"
+        addTimelineEvent(
+            title: "Emergency Session Restored",
+            detail: "Sahaay restored your local emergency guidance. Confirm the current situation and contact emergency services if needed.",
+            icon: "arrow.counterclockwise",
+            isAlert: true
+        )
+        let restoredStep: String?
+        if let response = activeResponse, response.steps.indices.contains(currentStepIndex) {
+            restoredStep = response.steps[currentStepIndex].title
+        } else {
+            restoredStep = emergencyType.title
+        }
+        watchManager.updateEmergencyStateToWatch(isActive: true, currentStep: restoredStep)
     }
     
-    // MARK: - Safe Walk Feature
-    public func startSafeWalk(destination: String, minutes: Int) {
-        isSafeWalkActive = true
-        safeWalkDestination = destination
-        safeWalkRemainingSeconds = minutes * 60
-        showSafeWalkCheckInAlert = false
-        
-        safeWalkTimer?.invalidate()
-        safeWalkTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                guard let self = self else { return }
-                if self.safeWalkRemainingSeconds > 0 {
-                    self.safeWalkRemainingSeconds -= 1
-                } else {
-                    self.safeWalkTimer?.invalidate()
-                    self.showSafeWalkCheckInAlert = true
-                    self.hapticManager.urgentAlert()
-                    self.voiceManager.speak("Sahaay Safe Walk check-in: Are you okay? Please confirm your safety.")
-                }
-            }
-        }
-        hapticManager.confirmation()
-    }
-    
-    public func endSafeWalk(arrivedSafely: Bool) {
-        safeWalkTimer?.invalidate()
-        isSafeWalkActive = false
-        showSafeWalkCheckInAlert = false
-        if arrivedSafely {
-            hapticManager.confirmation()
-            voiceManager.speak("You have arrived safely. Safe Walk ended.")
-        }
-    }
 }

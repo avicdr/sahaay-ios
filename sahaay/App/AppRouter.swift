@@ -9,6 +9,8 @@ import SwiftUI
 
 public struct AppRouter: View {
     @ObservedObject var emergencyManager = EmergencyManager.shared
+    @ObservedObject var profileStore = ProfileStore.shared
+    @ObservedObject var contactsStore = ContactsStore.shared
     @State private var selectedTab: Int = 0
     
     public init() {}
@@ -18,6 +20,8 @@ public struct AppRouter: View {
             if emergencyManager.isEmergencyActive {
                 // Focus Mode: Standard navigation completely disappears
                 EmergencyContainerView()
+            } else if !profileStore.isConfigured || contactsStore.contacts.isEmpty {
+                EmergencySetupView()
             } else {
                 // Calm Mode: Standard 5-tab navigation
                 TabView(selection: $selectedTab) {

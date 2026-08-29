@@ -49,18 +49,21 @@ public final class ContactsStore: ObservableObject {
            let decoded = try? JSONDecoder().decode([TrustedContact].self, from: data) {
             self.contacts = decoded
         } else {
-            // Default pre-populated contacts for realistic presentation out of the box
-            self.contacts = [
-                TrustedContact(name: "Mom (Sunita)", relationship: "Mother", phoneNumber: "+91 98765 43210", isPrimary: true),
-                TrustedContact(name: "Arjun Mehta", relationship: "Roommate", phoneNumber: "+91 98112 34567", isPrimary: false),
-                TrustedContact(name: "Dr. Rajesh Verma", relationship: "Family Physician", phoneNumber: "+91 98223 45678", isPrimary: false)
-            ]
-            save()
+            self.contacts = []
         }
     }
     
     public func addContact(_ contact: TrustedContact) {
-        contacts.append(contact)
+        var newContact = contact
+        if contacts.isEmpty { newContact.isPrimary = true }
+        if newContact.isPrimary {
+            contacts = contacts.map { existing in
+                var updated = existing
+                updated.isPrimary = false
+                return updated
+            }
+        }
+        contacts.append(newContact)
     }
     
     public func deleteContact(at offsets: IndexSet) {

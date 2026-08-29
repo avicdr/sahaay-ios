@@ -22,16 +22,16 @@ public struct EmergencyProfile: Codable, Equatable {
     public var organDonor: Bool
     
     public init(
-        fullName: String = "Aditya Shukla",
-        age: String = "24",
-        bloodType: String = "O+",
-        allergies: String = "Penicillin (Moderate)",
-        medications: String = "Asthma Inhaler (Albuterol as needed)",
-        medicalConditions: String = "Mild Exercise-induced Asthma",
-        accessibilityNeeds: String = "None",
+        fullName: String = "",
+        age: String = "",
+        bloodType: String = "Unknown",
+        allergies: String = "",
+        medications: String = "",
+        medicalConditions: String = "",
+        accessibilityNeeds: String = "",
         preferredLanguage: String = "English",
-        emergencyNotes: String = "Wears contact lenses. Inhaler kept in front backpack pocket.",
-        organDonor: Bool = true
+        emergencyNotes: String = "",
+        organDonor: Bool = false
     ) {
         self.fullName = fullName
         self.age = age

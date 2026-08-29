@@ -19,6 +19,8 @@ public final class WatchSessionManager: NSObject, ObservableObject, WCSessionDel
     
     public var onSOSFromWatch: (() -> Void)?
     public var onSafetyCheckinFromWatch: (() -> Void)?
+    public var onNextStepFromWatch: (() -> Void)?
+    public var onRepeatStepFromWatch: (() -> Void)?
     
     public override init() {
         super.init()
@@ -31,13 +33,7 @@ public final class WatchSessionManager: NSObject, ObservableObject, WCSessionDel
     
     public func updateEmergencyStateToWatch(isActive: Bool, currentStep: String?) {
         guard WCSession.isSupported() && WCSession.default.activationState == .activated else { return }
-        
-        let state: [String: Any] = [
-            "isEmergencyActive": isActive,
-            "currentStepTitle": currentStep ?? "Normal",
-            "timestamp": Date().timeIntervalSince1970
-        ]
-        
+        guard let state = WatchPayloadCodec.dictionary(for: WatchEmergencyState(isEmergencyActive: isActive, currentStepTitle: currentStep)) else { return }
         try? WCSession.default.updateApplicationContext(state)
     }
     
@@ -56,18 +52,33 @@ public final class WatchSessionManager: NSObject, ObservableObject, WCSessionDel
     
     public func session(_ session: WCSession, didReceiveMessage message: [String : Any], replyHandler: @escaping ([String : Any]) -> Void) {
         Task { @MainActor in
-            if let action = message["action"] as? String {
-                self.lastReceivedWatchEvent = action
-                if action == "SOS_TRIGGER" {
-                    self.onSOSFromWatch?()
-                    replyHandler(["status": "ACK_SOS_STARTED"])
-                } else if action == "SAFE_CHECKIN" {
-                    self.onSafetyCheckinFromWatch?()
-                    replyHandler(["status": "ACK_SAFE"])
-                } else {
-                    replyHandler(["status": "OK"])
-                }
-            }
+            let status = self.handleWatchCommand(WatchPayloadCodec.decode(WatchCommandEnvelope.self, from: message))
+            replyHandler(["status": status])
+        }
+    }
+
+    public func session(_ session: WCSession, didReceiveUserInfo userInfo: [String : Any] = [:]) {
+        Task { @MainActor in
+            _ = self.handleWatchCommand(WatchPayloadCodec.decode(WatchCommandEnvelope.self, from: userInfo))
+        }
+    }
+
+    private func handleWatchCommand(_ envelope: WatchCommandEnvelope?) -> String {
+        guard let envelope, envelope.version == WatchCommandEnvelope.currentVersion else { return "UNSUPPORTED" }
+        lastReceivedWatchEvent = envelope.command.rawValue
+        switch envelope.command {
+        case .sosRequested:
+            onSOSFromWatch?()
+            return "ACK_SOS_STARTED"
+        case .safetyCheckInRequested:
+            onSafetyCheckinFromWatch?()
+            return "ACK_SAFE_CHECKIN"
+        case .nextStepRequested:
+            onNextStepFromWatch?()
+            return "ACK_NEXT_STEP"
+        case .repeatStepRequested:
+            onRepeatStepFromWatch?()
+            return "ACK_REPEAT_STEP"
         }
     }
 }

@@ -11,6 +11,7 @@ public struct ActiveEmergencyView: View {
     @ObservedObject var emergencyManager = EmergencyManager.shared
     @ObservedObject var voiceManager = VoiceManager.shared
     @ObservedObject var locationManager = LocationManager.shared
+    @ObservedObject var accessibilitySettings = AccessibilitySettings.shared
     
     public let onShowCallScript: () -> Void
     public let onShowLocation: () -> Void
@@ -74,6 +75,7 @@ public struct ActiveEmergencyView: View {
                             }
                         )
                         .id("current_step")
+                        .dynamicTypeSize(accessibilitySettings.largeEmergencyControls ? .accessibility3 : .large)
                     }
                     
                     // Triage Question if available

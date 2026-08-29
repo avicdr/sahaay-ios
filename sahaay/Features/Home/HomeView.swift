@@ -6,6 +6,8 @@
 //
 
 import SwiftUI
+import MessageUI
+import UIKit
 
 public struct HomeView: View {
     @ObservedObject var profileStore = ProfileStore.shared
@@ -16,10 +18,11 @@ public struct HomeView: View {
     
     @Binding var selectedTab: Int
     
-    @State private var showSafeWalkSheet: Bool = false
     @State private var showDisasterSheet: Bool = false
     @State private var showSafetyCheckInSuccess: Bool = false
     @State private var showDemoModeSheet: Bool = false
+    @State private var safetyCheckInDraft: MessageDraft?
+    @State private var safetyCheckInStatus: String?
     
     public init(selectedTab: Binding<Int>) {
         self._selectedTab = selectedTab
@@ -60,11 +63,11 @@ public struct HomeView: View {
                     .padding(.vertical, 8)
                     
                     // Safety Check-In Alert confirmation (if triggered)
-                    if showSafetyCheckInSuccess {
+                    if let safetyCheckInStatus {
                         HStack(spacing: 10) {
                             Image(systemName: "checkmark.seal.fill")
                                 .foregroundColor(.green)
-                            Text("Safety check-in sent to your trusted circle: 'I'm safe.'")
+                            Text(safetyCheckInStatus)
                                 .font(.system(size: 14, weight: .semibold, design: .rounded))
                                 .foregroundColor(.primary)
                         }
@@ -110,14 +113,16 @@ public struct HomeView: View {
                     }
                 }
             }
-            .sheet(isPresented: $showSafeWalkSheet) {
-                SafeWalkView()
-            }
             .sheet(isPresented: $showDisasterSheet) {
                 DisasterModeView()
             }
             .sheet(isPresented: $showDemoModeSheet) {
                 AcademyDemoView()
+            }
+            .sheet(item: $safetyCheckInDraft) { draft in
+                MessageComposer(draft: draft) { result in
+                    handleSafetyCheckInResult(result)
+                }
             }
             .onAppear {
                 locationManager.startUpdating()
@@ -216,33 +221,6 @@ public struct HomeView: View {
             }
             
             HStack(spacing: 12) {
-                // Safe Walk
-                Button(action: {
-                    HapticManager.shared.actionRequired()
-                    showSafeWalkSheet = true
-                }) {
-                    HStack(spacing: 12) {
-                        Image(systemName: "figure.walk")
-                            .font(.system(size: 20))
-                            .foregroundColor(.blue)
-                        
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Safe Walk")
-                                .font(.system(size: 14, weight: .bold, design: .rounded))
-                                .foregroundColor(.primary)
-                            Text("Timed journey check-in")
-                                .font(.system(size: 11, design: .rounded))
-                                .foregroundColor(.secondary)
-                        }
-                        Spacer()
-                    }
-                    .padding(12)
-                    .frame(maxWidth: .infinity)
-                    .background(Color(.secondarySystemBackground))
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .buttonStyle(ScaleButtonStyle())
-                
                 // Disaster Mode
                 Button(action: {
                     HapticManager.shared.actionRequired()
@@ -313,13 +291,41 @@ public struct HomeView: View {
             location: locationManager.currentAddress
         )
         
-        withAnimation {
+        guard !contactsStore.contacts.isEmpty else {
+            safetyCheckInStatus = "Add a trusted contact before sending a safety check-in."
             showSafetyCheckInSuccess = true
+            return
         }
-        
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) {
+
+        guard MessageComposer.canSendText else {
+            UIPasteboard.general.string = msg
+            safetyCheckInStatus = "Messaging is unavailable here. Your safety update was copied."
+            showSafetyCheckInSuccess = true
+            return
+        }
+
+        safetyCheckInDraft = MessageDraft(
+            recipients: contactsStore.contacts.map(\.phoneNumber),
+            body: msg
+        )
+    }
+
+    private func handleSafetyCheckInResult(_ result: MessageComposeResult) {
+        switch result {
+        case .sent:
+            safetyCheckInStatus = "Safety check-in sent to your trusted circle."
+        case .cancelled:
+            safetyCheckInStatus = "Safety check-in was cancelled."
+        case .failed:
+            safetyCheckInStatus = "Safety check-in could not be sent."
+        @unknown default:
+            safetyCheckInStatus = "Safety check-in was not completed."
+        }
+        withAnimation { showSafetyCheckInSuccess = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
             withAnimation {
                 showSafetyCheckInSuccess = false
+                safetyCheckInStatus = nil
             }
         }
     }

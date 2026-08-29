@@ -40,28 +40,7 @@ public struct SafetyCheckInIntent: AppIntent {
         let address = LocationManager.shared.currentAddress
         _ = ContactsStore.shared.composeSafetyCheckInMessage(userName: name, location: address)
         HapticManager.shared.confirmation()
-        return .result(dialog: "Your safety update has been logged and sent to your trusted circle.")
-    }
-}
-
-// MARK: - Start Safe Walk Intent
-public struct StartSafeWalkIntent: AppIntent {
-    public static var title: LocalizedStringResource = "Start Safe Walk"
-    public static var description = IntentDescription("Starts a timed Safe Walk journey companion in Sahaay.")
-    public static var openAppWhenRun: Bool = true
-    
-    @Parameter(title: "Destination", default: "Home")
-    var destination: String
-    
-    @Parameter(title: "Duration in Minutes", default: 15)
-    var durationMinutes: Int
-    
-    public init() {}
-    
-    @MainActor
-    public func perform() async throws -> some IntentResult & ProvidesDialog {
-        EmergencyManager.shared.startSafeWalk(destination: destination, minutes: durationMinutes)
-        return .result(dialog: "Safe Walk started for \(destination). Sahaay will monitor your estimated arrival time.")
+        return .result(dialog: "Your safety update is ready. Open Sahaay to review and send it through Messages.")
     }
 }
 
@@ -90,14 +69,5 @@ public struct SahaayShortcutsProvider: AppShortcutsProvider {
             systemImageName: "checkmark.shield.fill"
         )
         
-        AppShortcut(
-            intent: StartSafeWalkIntent(),
-            phrases: [
-                "Start my \(.applicationName) safe walk",
-                "Start \(.applicationName) walk"
-            ],
-            shortTitle: "Safe Walk",
-            systemImageName: "figure.walk"
-        )
     }
 }

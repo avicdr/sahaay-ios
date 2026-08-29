@@ -31,8 +31,20 @@ public final class VoiceManager: NSObject, ObservableObject, AVSpeechSynthesizer
     
     public override init() {
         super.init()
-        self.speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))
+        self.speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: speechLanguageIdentifier))
         self.speechSynthesizer.delegate = self
+    }
+
+    private var speechLanguageIdentifier: String {
+        switch ProfileStore.shared.profile.preferredLanguage {
+        case "Hindi": return "hi-IN"
+        case "Tamil": return "ta-IN"
+        case "Telugu": return "te-IN"
+        case "Bengali": return "bn-IN"
+        case "Spanish": return "es-ES"
+        case "French": return "fr-FR"
+        default: return "en-US"
+        }
     }
     
     // MARK: - Permissions
@@ -64,7 +76,7 @@ public final class VoiceManager: NSObject, ObservableObject, AVSpeechSynthesizer
         utterance.volume = 1.0
         
         // Select enhanced or standard high-quality English voice
-        if let voice = AVSpeechSynthesisVoice(language: "en-US") {
+        if let voice = AVSpeechSynthesisVoice(language: speechLanguageIdentifier) {
             utterance.voice = voice
         }
         
@@ -94,6 +106,7 @@ public final class VoiceManager: NSObject, ObservableObject, AVSpeechSynthesizer
     
     // MARK: - Speech Recognition (Voice Input)
     public func startListening(onCommand: @escaping (String) -> Void) {
+        speechRecognizer = SFSpeechRecognizer(locale: Locale(identifier: speechLanguageIdentifier))
         guard !isListening else { return }
         
         // Cancel any active tasks

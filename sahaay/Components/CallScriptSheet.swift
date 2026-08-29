@@ -26,7 +26,7 @@ public struct CallScriptSheet: View {
         let hasBleeding = emergencyManager.emergencyType == .severeBleeding
         
         return [
-            (1, "WHERE YOU ARE", locationManager.currentAddress + " (" + locationManager.formattedCoordinates + ")", "location.fill"),
+            (1, "WHERE YOU ARE", locationManager.emergencyLocationDescription, "location.fill"),
             (2, "WHAT HAPPENED", emergencyManager.emergencyType.title, "exclamationmark.triangle.fill"),
             (3, "PEOPLE INVOLVED", emergencyManager.isHelperMode ? "\(max(1, emergencyManager.triageList.count)) person(s)" : "1 person", "person.2.fill"),
             (4, "CONSCIOUSNESS", isConscious ? "Conscious & responsive" : "UNCONSCIOUS / UNRESPONSIVE", "eye.fill"),
@@ -58,6 +58,21 @@ public struct CallScriptSheet: View {
                             .multilineTextAlignment(.center)
                     }
                     .padding(.top, 8)
+
+                    HStack(spacing: 8) {
+                        Image(systemName: locationManager.isLocationFresh ? "location.fill" : "location.slash")
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(locationManager.locationStatusText)
+                            Text(locationManager.locationDetailText)
+                                .font(.caption)
+                        }
+                    }
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .foregroundColor(locationManager.isLocationFresh ? .green : .orange)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background((locationManager.isLocationFresh ? Color.green : Color.orange).opacity(0.12))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     
                     // Script Cards
                     VStack(spacing: 12) {
@@ -172,12 +187,12 @@ public struct CallScriptSheet: View {
                 ForEach(region.numbers) { item in
                     Button("\(item.title) (\(item.number))") {
                         EmergencyCallService.shared.dial(number: item.number)
-                        emergencyManager.addTimelineEvent(title: "Calling \(item.title)", detail: "Dialed \(item.number)", icon: "phone.fill")
+                        emergencyManager.addTimelineEvent(title: "Emergency Call Initiated", detail: "Opened the device call flow for \(item.title) (\(item.number)).", icon: "phone.fill")
                     }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("This will initiate an immediate emergency call using your device carrier network.")
+                Text("This opens your device’s emergency call flow. Confirm your location with the dispatcher, especially if it is unavailable or stale.")
             }
             .fullScreenCover(isPresented: $isFullScreenTeleprompter) {
                 FullScreenTeleprompterView(scriptItems: scriptItems)

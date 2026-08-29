@@ -10,6 +10,7 @@ import SwiftUI
 public struct ProfileView: View {
     @ObservedObject var profileStore = ProfileStore.shared
     @ObservedObject var contactsStore = ContactsStore.shared
+    @ObservedObject var accessibilitySettings = AccessibilitySettings.shared
     
     @State private var showDigitalCard: Bool = false
     @State private var showPrivacyPolicy: Bool = false
@@ -142,6 +143,15 @@ public struct ProfileView: View {
                     .onChange(of: selectedRegion) { _, newReg in
                         EmergencyCallService.shared.currentRegion = newReg
                     }
+                }
+
+                Section {
+                    Toggle("Large Emergency Controls", isOn: $accessibilitySettings.largeEmergencyControls)
+                    Toggle("High Contrast Emergency Mode", isOn: $accessibilitySettings.highContrastEmergencyMode)
+                } header: {
+                    Text("Emergency Accessibility")
+                } footer: {
+                    Text("These settings increase readability and contrast in active emergency guidance.")
                 }
                 
                 // Groq AI Configuration Layer

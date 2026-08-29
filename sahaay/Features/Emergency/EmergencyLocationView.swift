@@ -36,7 +36,7 @@ public struct EmergencyLocationView: View {
                     HStack(spacing: 6) {
                         Image(systemName: locationManager.isLocationReady ? "location.fill" : "location.slash")
                             .font(.system(size: 11))
-                        Text(locationManager.isLocationReady ? "GPS Accurate ±\(Int(locationManager.accuracyMeters))m" : "GPS Searching...")
+                        Text(locationManager.locationStatusText)
                             .font(.system(size: 11, weight: .bold, design: .rounded))
                     }
                     .foregroundColor(.white)
@@ -64,6 +64,10 @@ public struct EmergencyLocationView: View {
                             Text(locationManager.formattedCoordinates)
                                 .font(.system(size: 13, weight: .medium, design: .monospaced))
                                 .foregroundColor(.secondary)
+
+                            Text(locationManager.locationDetailText)
+                                .font(.system(size: 12, weight: .medium, design: .rounded))
+                                .foregroundColor(locationManager.isLocationFresh ? .green : .orange)
                         }
                         
                         Spacer()

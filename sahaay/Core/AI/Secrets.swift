@@ -11,14 +11,14 @@ import Foundation
 /// Keys are never hard-coded in source control.
 public enum Secrets {
     
-    /// User-override or development key storage in UserDefaults (for interactive key entry in settings)
+    /// Keychain account used for an optional, user-configured API key.
     private static let groqKeyUserDefault = "GROQ_API_KEY"
     
     /// Retrieve the active Groq API Key.
     /// Priority:
     /// 1. ProcessInfo Environment Variable (`GROQ_API_KEY`)
     /// 2. Info.plist / .xcconfig (`GROQ_API_KEY`)
-    /// 3. In-App User-Configured Key (Stored locally in secure UserDefaults)
+    /// 3. In-App User-Configured Key (stored in the device Keychain)
     /// 4. Empty string (which triggers automatic MockAIService fallback)
     public static var groqAPIKey: String {
         // 1. Check environment variable
@@ -34,10 +34,19 @@ public enum Secrets {
             return plistKey.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         
-        // 3. Check locally saved user key
-        if let savedKey = UserDefaults.standard.string(forKey: groqKeyUserDefault),
+        // 3. Check device-local Keychain storage.
+        if let savedKey = KeychainStore.string(forKey: groqKeyUserDefault),
            !savedKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return savedKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        // One-time migration for keys saved by earlier builds. Remove the
+        // preference immediately after moving it out of plain app storage.
+        if let legacyKey = UserDefaults.standard.string(forKey: groqKeyUserDefault),
+           !legacyKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            _ = KeychainStore.set(legacyKey.trimmingCharacters(in: .whitespacesAndNewlines), forKey: groqKeyUserDefault)
+            UserDefaults.standard.removeObject(forKey: groqKeyUserDefault)
+            return legacyKey.trimmingCharacters(in: .whitespacesAndNewlines)
         }
         
         return ""
@@ -52,11 +61,13 @@ public enum Secrets {
     /// Set a custom user Groq API Key at runtime
     public static func setUserGroqKey(_ key: String) {
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        UserDefaults.standard.set(trimmed, forKey: groqKeyUserDefault)
+        _ = KeychainStore.set(trimmed, forKey: groqKeyUserDefault)
+        UserDefaults.standard.removeObject(forKey: groqKeyUserDefault)
     }
     
     /// Clear user custom Groq API Key
     public static func clearUserGroqKey() {
+        KeychainStore.removeValue(forKey: groqKeyUserDefault)
         UserDefaults.standard.removeObject(forKey: groqKeyUserDefault)
     }
     
