@@ -115,8 +115,7 @@ public struct HelperModeView: View {
                                 isConscious: newPersonIsConscious,
                                 isBreathing: newPersonIsBreathing
                             )
-                            emergencyManager.triageList.append(person)
-                            emergencyManager.addTimelineEvent(title: "Added to Triage: \(person.label)", detail: "\(person.condition) (Conscious: \(person.isConscious))", icon: "person.badge.plus")
+                            emergencyManager.addTriagePerson(person)
                             showingAddPersonSheet = false
                         }
                     }

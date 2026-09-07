@@ -10,20 +10,17 @@ import Foundation
 public final class GroqAIService: AIService {
     
     private let client: GroqClient
-    private let fallbackService: MockAIService
     
-    public init(client: GroqClient = .shared, fallbackService: MockAIService = MockAIService()) {
+    public init(client: GroqClient = .shared) {
         self.client = client
-        self.fallbackService = fallbackService
     }
     
     public func analyzeEmergency(
         userMessage: String,
         context: EmergencyContext
     ) async throws -> EmergencyResponse {
-        // If Groq is not configured, fall back to offline deterministic AI immediately
         guard Secrets.isGroqConfigured else {
-            return try await fallbackService.analyzeEmergency(userMessage: userMessage, context: context)
+            throw AIEnhancementError.missingAPIKey
         }
         
         let contextJSON = (try? String(data: JSONEncoder().encode(context), encoding: .utf8)) ?? "{}"
@@ -44,11 +41,9 @@ public final class GroqAIService: AIService {
         
         do {
             let jsonString = try await client.sendChatCompletion(messages: messages, temperature: 0.2)
-            let response = try parseAndValidateResponse(jsonString: jsonString, fallbackContext: context)
-            return response
+            return try parseAndValidateResponse(jsonString: jsonString)
         } catch {
-            print("GroqAIService error: \(error.localizedDescription). Gracefully falling back to deterministic protocol.")
-            return try await fallbackService.analyzeEmergency(userMessage: userMessage, context: context)
+            throw mappedEnhancementError(error)
         }
     }
     
@@ -58,7 +53,7 @@ public final class GroqAIService: AIService {
         conversation: [ChatMessage]
     ) async throws -> EmergencyResponse {
         guard Secrets.isGroqConfigured else {
-            return try await fallbackService.continueEmergency(userMessage: userMessage, context: context, conversation: conversation)
+            throw AIEnhancementError.missingAPIKey
         }
         
         let contextJSON = (try? String(data: JSONEncoder().encode(context), encoding: .utf8)) ?? "{}"
@@ -77,15 +72,14 @@ public final class GroqAIService: AIService {
         
         do {
             let jsonString = try await client.sendChatCompletion(messages: messages, temperature: 0.2)
-            return try parseAndValidateResponse(jsonString: jsonString, fallbackContext: context)
+            return try parseAndValidateResponse(jsonString: jsonString)
         } catch {
-            print("GroqAIService continuation error: \(error.localizedDescription). Falling back.")
-            return try await fallbackService.continueEmergency(userMessage: userMessage, context: context, conversation: conversation)
+            throw mappedEnhancementError(error)
         }
     }
     
     // MARK: - Validation & Decoding
-    private func parseAndValidateResponse(jsonString: String, fallbackContext: EmergencyContext) throws -> EmergencyResponse {
+    private func parseAndValidateResponse(jsonString: String) throws -> EmergencyResponse {
         // Clean any stray backticks or markdown fences
         var cleaned = jsonString.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
         if cleaned.hasPrefix("```json") {
@@ -102,6 +96,7 @@ public final class GroqAIService: AIService {
         guard let data = cleaned.data(using: .utf8) else {
             throw GroqError.invalidResponseData
         }
+        try validateExpectedJSONShape(data)
         
         struct RawStep: Decodable {
             let order: Int?
@@ -131,7 +126,16 @@ public final class GroqAIService: AIService {
         
         // Validate required fields
         guard let action = raw.immediateAction, !action.isEmpty,
-              let rawSteps = raw.steps, !rawSteps.isEmpty else {
+              let rawSteps = raw.steps, !rawSteps.isEmpty,
+              rawSteps.allSatisfy({
+                  guard let title = $0.title, let action = $0.action else { return false }
+                  return !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                      !action.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+              }),
+              raw.shouldCallEmergencyServices == true,
+              raw.shouldNotifyTrustedContacts != nil,
+              let reassurance = raw.reassurance,
+              !reassurance.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw GroqError.invalidResponseData
         }
         
@@ -153,14 +157,84 @@ public final class GroqAIService: AIService {
             return EmergencyQuestion(question: questionText, options: opts)
         }
         
-        return EmergencyResponse(
+        let response = EmergencyResponse(
             severity: severity,
             immediateAction: action,
             steps: steps,
             questions: questions,
-            shouldCallEmergencyServices: raw.shouldCallEmergencyServices ?? true,
+            shouldCallEmergencyServices: true,
             shouldNotifyTrustedContacts: raw.shouldNotifyTrustedContacts ?? true,
-            reassurance: raw.reassurance ?? "Take a slow, deep breath. Sahaay is with you."
+            reassurance: reassurance
         )
+        do {
+            try EmergencyAIResponseValidator.validate(response)
+            return response
+        } catch AIResponseValidationError.unsafe {
+            throw AIEnhancementError.unsafeResponse
+        } catch {
+            throw AIEnhancementError.malformedResponse
+        }
+    }
+
+    private func mappedEnhancementError(_ error: Error) -> AIEnhancementError {
+        if let enhancementError = error as? AIEnhancementError {
+            return enhancementError
+        }
+        if error is CancellationError {
+            return .unavailable
+        }
+        if let urlError = error as? URLError {
+            return urlError.code == .timedOut ? .timedOut : .networkFailure
+        }
+        guard let groqError = error as? GroqError else {
+            return .unavailable
+        }
+        switch groqError {
+        case .missingAPIKey:
+            return .missingAPIKey
+        case .networkError(let underlyingError):
+            if let urlError = underlyingError as? URLError, urlError.code == .timedOut {
+                return .timedOut
+            }
+            return .networkFailure
+        case .httpError(let statusCode, _):
+            switch statusCode {
+            case 401, 403: return .invalidAPIKey
+            case 408, 504: return .timedOut
+            case 429: return .rateLimited
+            default: return .unavailable
+            }
+        case .invalidResponseData, .decodingError, .emptyResponse, .invalidURL:
+            return .malformedResponse
+        }
+    }
+
+    /// Reject unexpected top-level and nested JSON fields. The emergency
+    /// schema is intentionally narrow so a model cannot smuggle unreviewed
+    /// instructions into a seemingly structured response.
+    private func validateExpectedJSONShape(_ data: Data) throws {
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw GroqError.invalidResponseData
+        }
+        let allowedResponseFields: Set<String> = [
+            "severity", "immediateAction", "steps", "questions",
+            "shouldCallEmergencyServices", "shouldNotifyTrustedContacts", "reassurance"
+        ]
+        guard Set(object.keys).isSubset(of: allowedResponseFields) else {
+            throw GroqError.invalidResponseData
+        }
+
+        if let steps = object["steps"] as? [[String: Any]] {
+            let allowedStepFields: Set<String> = ["order", "title", "action", "rationale", "warning", "audioPrompt"]
+            guard steps.allSatisfy({ Set($0.keys).isSubset(of: allowedStepFields) }) else {
+                throw GroqError.invalidResponseData
+            }
+        }
+        if let questions = object["questions"] as? [[String: Any]] {
+            let allowedQuestionFields: Set<String> = ["question", "options"]
+            guard questions.allSatisfy({ Set($0.keys).isSubset(of: allowedQuestionFields) }) else {
+                throw GroqError.invalidResponseData
+            }
+        }
     }
 }

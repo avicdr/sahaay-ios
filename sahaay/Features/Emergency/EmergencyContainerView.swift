@@ -23,6 +23,7 @@ public struct EmergencyContainerView: View {
     @State private var showLocationModal: Bool = false
     @State private var showCantSpeakSheet: Bool = false
     @State private var showEndConfirmation: Bool = false
+    @State private var showCancelConfirmation: Bool = false
     @State private var showContactsAlertSheet: Bool = false
     
     public enum EmergencySection: String, CaseIterable, Identifiable {
@@ -69,7 +70,9 @@ public struct EmergencyContainerView: View {
                 
                 // Main Content Body
                 Group {
-                    if emergencyManager.activeResponse == nil && emergencyManager.isLoadingAI {
+                    if emergencyManager.sessionState == .paused {
+                        pausedEmergencyView
+                    } else if emergencyManager.activeResponse == nil && emergencyManager.isLoadingAI {
                         loadingAIView
                     } else if emergencyManager.activeResponse == nil {
                         EmergencyScenarioPickerView()
@@ -123,6 +126,18 @@ public struct EmergencyContainerView: View {
         } message: {
             Text("This will save the incident timeline to your private Emergency History.")
         }
+        .confirmationDialog(
+            "Cancel Emergency Mode?",
+            isPresented: $showCancelConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Cancel Emergency", role: .destructive) {
+                emergencyManager.cancelEmergency()
+            }
+            Button("Keep Emergency Active", role: .cancel) {}
+        } message: {
+            Text("Use this only if the emergency was triggered by mistake. It will not add an incident to history.")
+        }
         .contrast(accessibilitySettings.highContrastEmergencyMode ? 1.25 : 1)
     }
     
@@ -147,11 +162,11 @@ public struct EmergencyContainerView: View {
             
             Spacer()
             
-            // AI / Offline Engine Status
+            // Guidance provenance must remain clear during an emergency.
             HStack(spacing: 4) {
-                Image(systemName: emergencyManager.isAIServiceUnavailable ? "wifi.slash" : "sparkles")
+                Image(systemName: emergencyManager.guidanceSource.iconName)
                     .font(.system(size: 11))
-                Text(emergencyManager.aiStatusMessage)
+                Text(emergencyManager.guidanceSource.displayName)
                     .font(.system(size: 12, weight: .bold, design: .rounded))
             }
             .foregroundColor(.secondary)
@@ -161,6 +176,25 @@ public struct EmergencyContainerView: View {
             .clipShape(Capsule())
             
             Spacer()
+
+            if emergencyManager.sessionState == .active {
+                Button("Pause") {
+                    emergencyManager.pauseEmergency()
+                }
+                .font(.system(size: 14, weight: .bold, design: .rounded))
+                .foregroundColor(.primary)
+            }
+
+            Button(action: {
+                showCancelConfirmation = true
+            }) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(.secondary)
+                    .padding(8)
+                    .background(Color(.secondarySystemBackground))
+                    .clipShape(Circle())
+            }
             
             // End Emergency Button
             Button(action: {
@@ -186,6 +220,13 @@ public struct EmergencyContainerView: View {
             Text("You’re not alone. I’ll guide you.")
                 .font(.system(size: 16, weight: .medium, design: .rounded))
                 .foregroundColor(.secondary)
+            if let message = emergencyManager.aiRequestState.userVisibleMessage {
+                Text(message)
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .foregroundColor(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal)
+            }
         }
         .padding(.bottom, 6)
     }
@@ -265,6 +306,27 @@ public struct EmergencyContainerView: View {
                     .foregroundColor(.secondary)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var pausedEmergencyView: some View {
+        VStack(spacing: 20) {
+            Image(systemName: "pause.circle.fill")
+                .font(.system(size: 48))
+                .foregroundColor(.orange)
+            Text("Emergency Guidance Paused")
+                .font(.system(size: 22, weight: .bold, design: .rounded))
+            Text("Your emergency session and current step are saved on this device. Resume when you are ready.")
+                .font(.system(size: 15, design: .rounded))
+                .foregroundColor(.secondary)
+                .multilineTextAlignment(.center)
+            Button("Resume Guidance") {
+                emergencyManager.resumeEmergency()
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(.red)
+        }
+        .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
     

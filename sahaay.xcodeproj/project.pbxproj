@@ -9,6 +9,7 @@
 /* Begin PBXFileReference section */
 		8D03D5FB304292EB008A7206 /* sahaay.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = sahaay.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A1B2C3D40100000000000001 /* SahaayWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SahaayWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B2C3D4E50100000000000003 /* SahaayTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SahaayTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -20,6 +21,11 @@
 		A1B2C3D40100000000000002 /* SahaayWatch */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = SahaayWatch;
+			sourceTree = "<group>";
+		};
+		B2C3D4E50100000000000002 /* SahaayTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = SahaayTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -39,6 +45,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B2C3D4E50100000000000006 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -47,6 +60,7 @@
 			children = (
 				8D03D5FD304292EB008A7206 /* sahaay */,
 				A1B2C3D40100000000000002 /* SahaayWatch */,
+				B2C3D4E50100000000000002 /* SahaayTests */,
 				8D03D5FC304292EB008A7206 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -56,11 +70,22 @@
 			children = (
 				8D03D5FB304292EB008A7206 /* sahaay.app */,
 				A1B2C3D40100000000000001 /* SahaayWatch.app */,
+				B2C3D4E50100000000000003 /* SahaayTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
+
+/* Begin PBXContainerItemProxy section */
+		B2C3D4E50100000000000011 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8D03D5F3304292EB008A7206 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 8D03D5FA304292EB008A7206;
+			remoteInfo = sahaay;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXNativeTarget section */
 		8D03D5FA304292EB008A7206 /* sahaay */ = {
@@ -107,6 +132,29 @@
 			productReference = A1B2C3D40100000000000001 /* SahaayWatch.app */;
 			productType = "com.apple.product-type.application.watchapp2";
 		};
+		B2C3D4E50100000000000004 /* SahaayTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B2C3D4E50100000000000008 /* Build configuration list for PBXNativeTarget "SahaayTests" */;
+			buildPhases = (
+				B2C3D4E50100000000000005 /* Sources */,
+				B2C3D4E50100000000000006 /* Frameworks */,
+				B2C3D4E50100000000000007 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				B2C3D4E50100000000000012 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B2C3D4E50100000000000002 /* SahaayTests */,
+			);
+			name = SahaayTests;
+			packageProductDependencies = (
+			);
+			productName = SahaayTests;
+			productReference = B2C3D4E50100000000000003 /* SahaayTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -123,6 +171,10 @@
 					A1B2C3D40100000000000004 = {
 						CreatedOnToolsVersion = 26.6;
 					};
+					B2C3D4E50100000000000004 = {
+						CreatedOnToolsVersion = 26.6;
+						TestTargetID = 8D03D5FA304292EB008A7206;
+					};
 				};
 			};
 			buildConfigurationList = 8D03D5F6304292EB008A7206 /* Build configuration list for PBXProject "sahaay" */;
@@ -138,12 +190,21 @@
 			productRefGroup = 8D03D5FC304292EB008A7206 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
-			targets = (
+				targets = (
 				8D03D5FA304292EB008A7206 /* sahaay */,
 				A1B2C3D40100000000000004 /* SahaayWatch */,
+				B2C3D4E50100000000000004 /* SahaayTests */,
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXTargetDependency section */
+		B2C3D4E50100000000000012 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 8D03D5FA304292EB008A7206 /* sahaay */;
+			targetProxy = B2C3D4E50100000000000011 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXResourcesBuildPhase section */
 		8D03D5F9304292EB008A7206 /* Resources */ = {
@@ -154,6 +215,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A1B2C3D40100000000000007 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B2C3D4E50100000000000007 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -171,6 +239,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A1B2C3D40100000000000006 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B2C3D4E50100000000000005 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -413,6 +488,50 @@
 			};
 			name = Release;
 		};
+		B2C3D4E50100000000000009 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = avi.sahaay.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/sahaay.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/sahaay";
+				TEST_TARGET_NAME = sahaay;
+			};
+			name = Debug;
+		};
+		B2C3D4E50100000000000010 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.5;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = avi.sahaay.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/sahaay.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/sahaay";
+				TEST_TARGET_NAME = sahaay;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -439,6 +558,15 @@
 			buildConfigurations = (
 				A1B2C3D40100000000000008 /* Debug */,
 				A1B2C3D40100000000000009 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B2C3D4E50100000000000008 /* Build configuration list for PBXNativeTarget "SahaayTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B2C3D4E50100000000000009 /* Debug */,
+				B2C3D4E50100000000000010 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

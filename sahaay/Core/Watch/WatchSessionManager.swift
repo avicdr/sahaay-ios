@@ -15,6 +15,7 @@ public final class WatchSessionManager: NSObject, ObservableObject, WCSessionDel
     
     @Published public var isWatchPaired: Bool = false
     @Published public var isWatchAppInstalled: Bool = false
+    @Published public var isWatchReachable: Bool = false
     @Published public var lastReceivedWatchEvent: String?
     
     public var onSOSFromWatch: (() -> Void)?
@@ -42,6 +43,13 @@ public final class WatchSessionManager: NSObject, ObservableObject, WCSessionDel
         Task { @MainActor in
             self.isWatchPaired = session.isPaired
             self.isWatchAppInstalled = session.isWatchAppInstalled
+            self.isWatchReachable = session.isReachable
+        }
+    }
+
+    public func sessionReachabilityDidChange(_ session: WCSession) {
+        Task { @MainActor in
+            self.isWatchReachable = session.isReachable
         }
     }
     

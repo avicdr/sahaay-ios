@@ -198,7 +198,7 @@ public struct ProfileView: View {
                 } header: {
                     Text("Groq AI Configuration")
                 } footer: {
-                    Text(Secrets.isGroqConfigured ? "✓ Groq API configured. Cloud AI inference active." : "⚠️ No Groq API Key set. Sahaay is operating using high-fidelity offline first-aid protocols.")
+                    Text(Secrets.isGroqConfigured ? "✓ Groq API configured. Cloud AI enhancement is optional during an emergency." : "⚠️ No Groq API Key set. Sahaay is operating using high-fidelity offline first-aid protocols.")
                 }
                 
                 // Privacy & Transparency

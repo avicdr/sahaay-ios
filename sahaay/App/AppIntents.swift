@@ -21,7 +21,8 @@ public struct StartEmergencyIntent: AppIntent {
         EmergencyManager.shared.startEmergency(
             type: .unconscious,
             helperMode: false,
-            initialDescription: "Siri Emergency Intent Triggered"
+            initialDescription: "Siri Emergency Intent Triggered",
+            source: .siri
         )
         return .result(dialog: "Sahaay emergency mode is now active. You are not alone.")
     }

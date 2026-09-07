@@ -56,7 +56,8 @@ public struct HomeView: View {
                             emergencyManager.startEmergency(
                                 type: .unconscious,
                                 helperMode: false,
-                                initialDescription: "Direct SOS Hold Triggered"
+                                initialDescription: "Direct SOS Hold Triggered",
+                                source: .sosHold
                             )
                         }
                     }
@@ -171,7 +172,7 @@ public struct HomeView: View {
                 // I'm helping someone
                 Button(action: {
                     HapticManager.shared.actionRequired()
-                    emergencyManager.startEmergency(type: .unconscious, helperMode: true)
+                    emergencyManager.startEmergency(type: .unconscious, helperMode: true, source: .helperMode)
                 }) {
                     VStack(alignment: .leading, spacing: 8) {
                         Image(systemName: "person.2.fill")

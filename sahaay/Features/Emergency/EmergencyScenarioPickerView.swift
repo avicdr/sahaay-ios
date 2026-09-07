@@ -92,7 +92,8 @@ public struct EmergencyScenarioPickerView: View {
                             emergencyManager.startEmergency(
                                 type: type,
                                 helperMode: emergencyManager.isHelperMode,
-                                initialDescription: type.title
+                                initialDescription: type.title,
+                                source: .scenarioPicker
                             )
                         }) {
                             VStack(alignment: .leading, spacing: 12) {
@@ -146,7 +147,8 @@ public struct EmergencyScenarioPickerView: View {
         emergencyManager.startEmergency(
             type: .other,
             helperMode: emergencyManager.isHelperMode,
-            initialDescription: customDescription
+            initialDescription: customDescription,
+            source: .scenarioPicker
         )
     }
 }

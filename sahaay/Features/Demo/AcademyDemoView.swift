@@ -204,7 +204,8 @@ public struct AcademyDemoView: View {
                             EmergencyManager.shared.startEmergency(
                                 type: .unconscious,
                                 helperMode: false,
-                                initialDescription: "Someone has collapsed and is unresponsive."
+                                initialDescription: "Someone has collapsed and is unresponsive.",
+                                source: .demo
                             )
                         }
                     }) {

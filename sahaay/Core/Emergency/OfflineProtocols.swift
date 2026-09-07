@@ -11,8 +11,14 @@ import Foundation
 /// international resuscitation & first-aid guidelines (AHA, ERC, Red Cross).
 /// Never depends on network connectivity.
 public enum OfflineProtocols {
-    
+    /// Compatibility entry point for existing UI and AI fallback call sites.
+    /// New emergency workflow code should depend on `OfflineProtocolEngine` so
+    /// it can retain the complete deterministic protocol metadata.
     public static func protocolFor(emergencyType: EmergencyType, helperMode: Bool = false) -> EmergencyResponse {
+        OfflineProtocolEngine.shared.makeProtocol(for: emergencyType, helperMode: helperMode).response
+    }
+
+    static func responseFor(emergencyType: EmergencyType, helperMode: Bool = false) -> EmergencyResponse {
         switch emergencyType {
         case .unconscious:
             return unconsciousProtocol(helper: helperMode)
@@ -24,16 +30,12 @@ public enum OfflineProtocols {
             return breathingDifficultyProtocol(helper: helperMode)
         case .burn:
             return burnProtocol(helper: helperMode)
-        case .fracture, .injured:
+        case .injured:
             return injuryProtocol(helper: helperMode)
         case .seizure:
             return seizureProtocol(helper: helperMode)
         case .heatStroke:
             return heatStrokeProtocol(helper: helperMode)
-        case .electricShock:
-            return electricShockProtocol(helper: helperMode)
-        case .drowning:
-            return drowningProtocol(helper: helperMode)
         case .allergicReaction:
             return allergicReactionProtocol(helper: helperMode)
         case .fire:

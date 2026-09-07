@@ -8,6 +8,179 @@
 import Foundation
 import SwiftUI
 
+// MARK: - Emergency Session Lifecycle
+
+/// The explicit lifecycle for an emergency session. Terminal states remain
+/// observable until the next SOS so duplicate resolve/cancel actions are safe.
+public enum EmergencySessionState: String, Codable, CaseIterable {
+    case idle
+    case arming
+    case active
+    case paused
+    case resolved
+    case cancelled
+
+    public var isEmergencyInProgress: Bool {
+        switch self {
+        case .arming, .active, .paused:
+            return true
+        case .idle, .resolved, .cancelled:
+            return false
+        }
+    }
+
+    public var canAcceptGuidance: Bool {
+        self == .arming || self == .active
+    }
+}
+
+/// Identifies how the current session began without requiring UI text to be
+/// parsed during restoration or incident review.
+public enum EmergencyActivationSource: String, Codable {
+    case sosHold
+    case helperMode
+    case scenarioPicker
+    case watch
+    case siri
+    case demo
+    case app
+}
+
+public struct EmergencySessionMetadata: Codable, Equatable {
+    public var id: String
+    public var startedAt: Date
+    public var lastUpdatedAt: Date
+    public var activationSource: EmergencyActivationSource
+
+    public init(
+        id: String = UUID().uuidString,
+        startedAt: Date = Date(),
+        lastUpdatedAt: Date = Date(),
+        activationSource: EmergencyActivationSource = .app
+    ) {
+        self.id = id
+        self.startedAt = startedAt
+        self.lastUpdatedAt = lastUpdatedAt
+        self.activationSource = activationSource
+    }
+}
+
+public enum EmergencyLocationStatus: String, Codable {
+    case unavailable
+    case acquiring
+    case current
+    case stale
+    case permissionDenied
+}
+
+public struct EmergencyLocationSnapshot: Codable, Equatable {
+    public var status: EmergencyLocationStatus
+    public var address: String
+    public var latitude: Double?
+    public var longitude: Double?
+    public var accuracyMeters: Double?
+    public var lastUpdatedAt: Date?
+
+    public init(
+        status: EmergencyLocationStatus = .unavailable,
+        address: String = "Location unavailable — describe your location to emergency services.",
+        latitude: Double? = nil,
+        longitude: Double? = nil,
+        accuracyMeters: Double? = nil,
+        lastUpdatedAt: Date? = nil
+    ) {
+        self.status = status
+        self.address = address
+        self.latitude = latitude
+        self.longitude = longitude
+        self.accuracyMeters = accuracyMeters
+        self.lastUpdatedAt = lastUpdatedAt
+    }
+}
+
+public enum EmergencyCommunicationState: String, Codable {
+    case ready
+    case missingTrustedContact
+    case unavailable
+}
+
+public enum EmergencyGuidanceState: String, Codable {
+    case idle
+    case loading
+    case available
+    case fallback
+    case failed
+}
+
+/// Identifies the source of the guidance currently shown to the person using
+/// the app. This is deliberately separate from request state: local guidance
+/// remains useful while an optional enhancement is being requested.
+public enum GuidanceSource: String, Codable, Equatable {
+    case local
+    case ai
+    case hybrid
+    case unavailable
+
+    public var displayName: String {
+        switch self {
+        case .local: return "Local emergency guidance"
+        case .ai: return "AI-enhanced guidance"
+        case .hybrid: return "Local guidance with AI enhancement"
+        case .unavailable: return "Guidance unavailable"
+        }
+    }
+
+    public var iconName: String {
+        switch self {
+        case .local: return "cross.case.fill"
+        case .ai, .hybrid: return "sparkles"
+        case .unavailable: return "exclamationmark.triangle"
+        }
+    }
+}
+
+/// The latest outcome of an optional AI enhancement attempt. It deliberately
+/// carries no provider error text so emergency UI never exposes raw network,
+/// credential, or model details to a person under stress.
+public enum AIRequestState: String, Codable, Equatable {
+    case idle
+    case requesting
+    case success
+    case fallback
+    case failed
+    case timedOut
+    case invalidResponse
+    case unsafeResponse
+    case rateLimited
+
+    public var userVisibleMessage: String? {
+        switch self {
+        case .idle, .success:
+            return nil
+        case .requesting:
+            return "Checking optional AI enhancement. Local emergency guidance remains active."
+        case .fallback:
+            return "Using local emergency guidance."
+        case .failed, .timedOut, .invalidResponse, .unsafeResponse, .rateLimited:
+            return "AI enhancement is unavailable. Continuing with local emergency guidance."
+        }
+    }
+}
+
+public struct EmergencyWatchSyncState: Codable, Equatable {
+    public var isPaired: Bool
+    public var isAppInstalled: Bool
+    public var isReachable: Bool
+    public var lastSyncedAt: Date?
+
+    public init(isPaired: Bool = false, isAppInstalled: Bool = false, isReachable: Bool = false, lastSyncedAt: Date? = nil) {
+        self.isPaired = isPaired
+        self.isAppInstalled = isAppInstalled
+        self.isReachable = isReachable
+        self.lastSyncedAt = lastSyncedAt
+    }
+}
+
 // MARK: - Severity
 public enum Severity: String, Codable, CaseIterable, Comparable {
     case critical = "CRITICAL"
@@ -216,6 +389,46 @@ public struct EmergencyResponse: Codable, Equatable {
         self.shouldCallEmergencyServices = shouldCallEmergencyServices
         self.shouldNotifyTrustedContacts = shouldNotifyTrustedContacts
         self.reassurance = reassurance
+    }
+}
+
+/// The deterministic, offline-safe definition for one emergency scenario.
+/// `EmergencyResponse` remains the rendering format used by the existing UI
+/// and optional AI service; this adds the protocol context needed for safe
+/// local-first operation without changing the established step content.
+public struct EmergencyProtocol: Codable, Equatable {
+    public let scenario: EmergencyType
+    public let title: String
+    public let severity: Severity
+    public let initialAction: String
+    public let steps: [EmergencyStep]
+    public let warnings: [String]
+    public let completionCriteria: [String]
+    public let escalationGuidance: String
+    public let recommendsEmergencyServices: Bool
+    public let supportsCantSpeak: Bool
+    public let response: EmergencyResponse
+
+    public init(
+        scenario: EmergencyType,
+        title: String,
+        response: EmergencyResponse,
+        warnings: [String],
+        completionCriteria: [String],
+        escalationGuidance: String,
+        supportsCantSpeak: Bool
+    ) {
+        self.scenario = scenario
+        self.title = title
+        self.severity = response.severity
+        self.initialAction = response.immediateAction
+        self.steps = response.steps
+        self.warnings = warnings
+        self.completionCriteria = completionCriteria
+        self.escalationGuidance = escalationGuidance
+        self.recommendsEmergencyServices = response.shouldCallEmergencyServices
+        self.supportsCantSpeak = supportsCantSpeak
+        self.response = response
     }
 }
 
